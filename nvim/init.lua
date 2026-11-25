@@ -295,6 +295,7 @@ require("mini.basics").setup()
 require("snacks").setup {
   bigfile   = { enabled = true },
   bufdelete = { enabled = true },
+  image     = { enabled = true, doc = { enabled = false } },
   input     = { enabled = true },
   scope     = { enabled = true },
   scroll    = { enabled = true },
@@ -556,12 +557,18 @@ vim.keymap.set("n", "\\f", function()
   end
 end, { desc = "Toggle autoformat-on-save" })
 
-require("mini.ai").setup()
+-- require("mini.ai").setup()
 require("mini.move").setup()
 require("mini.jump").setup()
 require("mini.pick").setup()
 require("mini.extra").setup()
-require("mini.files").setup()
+require("mini.files").setup({
+  windows = {
+    preview = true,
+    width_preview = 50,
+  },
+})
+pcall(function() require("mini_preview").setup() end)
 require("mini.align").setup()
 -- require("mini.pairs").setup()
 require("mini.jump2d").setup()
