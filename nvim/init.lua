@@ -88,6 +88,7 @@ nvim_on("BufReadPost", nil, function(ev)
   end
 end)
 
+
 -- Keys
 
 vim.keymap.set("n", "<up>", "<Nop>", { silent = true })
@@ -138,7 +139,7 @@ vim.keymap.set("n", "<leader>fd", function() MiniExtra.pickers.diagnostic({ scop
   { desc = "Diagnostics (Buffer)" })
 vim.keymap.set("n", "<leader>fD", function() MiniExtra.pickers.diagnostic() end, { desc = "Diagnostics" })
 vim.keymap.set("n", "<leader>fu", function() Snacks.picker.undo() end, { desc = "Undo History" })
-vim.keymap.set("n", "<leader>fg", function() MiniExtra.pickers.git_files() end, { desc = "Find Git Files" })
+-- vim.keymap.set("n", "<leader>fg", function() MiniExtra.pickers.git_files({ scope = "modified" }) end, { desc = "Find Git Files (modified)" })
 vim.keymap.set("n", "<leader>gb", function() MiniExtra.pickers.git_branches() end, { desc = "Git Branches" })
 vim.keymap.set("n", "<leader>gd", function() MiniExtra.pickers.git_hunks() end, { desc = "Git Diff (Hunks)" })
 vim.keymap.set("n", "<leader>sr", function() MiniExtra.pickers.lsp({ scope = "references" }) end,
@@ -252,6 +253,74 @@ end, {
   desc = "Transform text using abhimanyu003/sttr"
 })
 
+-- Git files
+local ns_id = vim.api.nvim_create_namespace('git_changed_files_hl')
+
+local function get_status_hl(status)
+  if status == '??' then return 'DiagnosticInfo' end
+  local staged, unstaged = status:sub(1, 1), status:sub(2, 2)
+  if staged == 'U' or unstaged == 'U' or status == 'AA' or status == 'DD' then
+    return 'DiagnosticError'
+  end
+  if staged == 'D' or unstaged == 'D' then return 'Removed' end
+  if unstaged ~= ' ' then return 'Changed' end
+  return 'Added'
+end
+
+local function parse_status_line(line)
+  local status, rest = line:sub(1, 2), line:sub(4)
+  if status:find('[RC]') then rest = rest:match(' %-> (.+)$') or rest end
+  local path = rest:gsub('^"(.*)"$', '%1')
+  return status, path
+end
+
+local git_changed_files = function()
+  local root = vim.fn.systemlist({ 'git', 'rev-parse', '--show-toplevel' })[1]
+  if vim.v.shell_error ~= 0 or root == nil then
+    vim.notify('Not inside a git repository', vim.log.levels.WARN)
+    return
+  end
+
+  MiniPick.builtin.cli({
+    command = { 'git', '-c', 'core.quotePath=false', 'status', '--porcelain', '-uall' },
+    spawn_opts = { cwd = root },
+    postprocess = function(lines)
+      local items = {}
+      for _, line in ipairs(lines) do
+        if #line > 3 then
+          local status, path = parse_status_line(line)
+          table.insert(items, {
+            text = path,
+            path = root .. '/' .. path,
+            hl = get_status_hl(status),
+          })
+        end
+      end
+      return items
+    end,
+  }, {
+    source = {
+      name = 'Git Changed Files',
+      cwd = root,
+      show = function(buf_id, items, query)
+        MiniPick.default_show(buf_id, items, query, { show_icons = true })
+        vim.api.nvim_buf_clear_namespace(buf_id, ns_id, 0, -1)
+        local lines = vim.api.nvim_buf_get_lines(buf_id, 0, -1, false)
+        for i, item in ipairs(items) do
+          if lines[i] then
+            vim.api.nvim_buf_set_extmark(buf_id, ns_id, i - 1, 0, {
+              end_col = #lines[i],
+              hl_group = item.hl,
+              priority = 199,
+            })
+          end
+        end
+      end,
+    },
+  })
+end
+
+vim.keymap.set('n', '<leader>fg', git_changed_files, { desc = 'Find changed git files' })
 
 -- Plugins
 
@@ -266,8 +335,8 @@ vim.pack.add({
   { src = "https://github.com/nvim-treesitter/nvim-treesitter-context" },
   { src = "https://github.com/neovim/nvim-lspconfig" },
   { src = "https://github.com/stevearc/conform.nvim" },
-  { src = "https://github.com/windwp/nvim-ts-autotag" },
   { src = "https://github.com/OXY2DEV/markview.nvim" },
+  { src = "https://github.com/windwp/nvim-ts-autotag" },
   { src = "https://github.com/mechatroner/rainbow_csv" },
 })
 
