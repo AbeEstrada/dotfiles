@@ -13,16 +13,14 @@ local function nvim_on(events, opts, fn)
   vim.api.nvim_create_autocmd(events, opts)
 end
 
-vim.opt.shortmess:append("I")       -- Do not show intro
-vim.opt.number         = true       -- Show line numbers
-vim.opt.relativenumber = true       -- Show relative numbers
-vim.opt.cursorline     = true       -- Enable cursor line highlighting
-vim.opt.title          = false      -- Don't update the terminal title
-vim.opt.signcolumn     = "yes"      -- Always show sign column (for diagnostics, git, etc.)
-vim.opt.colorcolumn    = "80,120"   -- Show vertical guidelines
-vim.opt.fileformats    = "unix,dos" -- Support line endings
-vim.opt.list           = true       -- Show invisible characters
-vim.opt.listchars      = {          -- Define how invisible chars are displayed
+vim.opt.shortmess:append("I")     -- Do not show intro
+vim.opt.number         = true     -- Show line numbers
+vim.opt.relativenumber = true     -- Show relative numbers
+vim.opt.cursorline     = true     -- Enable cursor line highlighting
+vim.opt.signcolumn     = "yes"    -- Always show sign column (for diagnostics, git, etc.)
+vim.opt.colorcolumn    = "80,120" -- Show vertical guidelines
+vim.opt.list           = true     -- Show invisible characters
+vim.opt.listchars      = {        -- Define how invisible chars are displayed
   tab = "▏ ",
   trail = "·",
   extends = "»",
@@ -37,25 +35,21 @@ vim.opt.tabstop       = 2                                  -- Number of spaces a
 vim.opt.shiftwidth    = 2                                  -- Number of spaces to use for autoindent
 vim.opt.softtabstop   = -1                                 -- Insert/delete spaces per 'shiftwidth'
 vim.opt.expandtab     = true                               -- Convert tabs to spaces
-vim.opt.autoindent    = true                               -- Copy indent from current line when starting new line
 
 vim.opt.swapfile      = false                              -- Disable swapfiles
 vim.opt.undofile      = true                               -- Save undo history to file for persistence
 vim.opt.linebreak     = true                               -- Wrap lines at 'breakat' characters
 vim.opt.clipboard     = "unnamedplus,unnamed"              -- Use system clipboard by default
-vim.opt.backspace     = "indent,eol,start"                 -- Better backspace behavior
 vim.o.nrformats       = "unsigned"                         -- Recognize numbers as unsigned
 vim.opt.jumpoptions:append("view")                         -- Restore view when jumping back
 vim.opt.tabclose = "uselast"                               -- Go to last used tab on close
 vim.opt.shada:prepend("r/tmp/,r/private/,rterm:,rhealth:") -- Keep temp files out of oldfiles
 vim.opt.diffopt:append("linematch:60,hiddenoff")
 
-vim.opt.hlsearch       = true      -- Highlight search matches
 vim.opt.ignorecase     = true      -- Case-insensitive search
 vim.opt.smartcase      = true      -- ...unless the pattern has uppercase
 vim.opt.inccommand     = "split"   -- Show substitution preview in split
 
-vim.opt.termguicolors  = true      -- Enable 24-bit RGB colors
 vim.opt.showmode       = false     -- Don't show mode indicator (handled by statusline)
 vim.opt.winborder      = "rounded" -- Use rounded window borders
 
@@ -66,17 +60,9 @@ vim.opt.foldlevelstart = 99        -- Start with all folds open
 vim.opt.pumborder      = "rounded" -- Popup menu (pum) border style
 vim.opt.pumheight      = 10        -- Max number of items in the popup menu
 vim.opt.completeopt    = "menu,menuone,popup,noselect,noinsert,fuzzy"
-vim.opt.wildmenu       = true
 vim.opt.wildmode       = "longest:full,full"
 vim.opt.wildoptions:append("fuzzy")
-vim.opt.wildignore = vim.opt.wildignore +
-    { "*/node_modules/*", "*/.git/*", "*/vendor/*", "*/__pycache__/*", "build/*", "*/dist/*" }
-
-vim.opt.autoread   = true                                      -- Reload files automatically
-vim.opt.updatetime = 1000                                      -- Set CursorHold delay
-nvim_on({ "FocusGained", "BufEnter", "CursorHold" }, nil, function()
-  if vim.fn.getcmdwintype() == "" then vim.cmd.checktime() end -- Trigger a file check (not in cmdwin)
-end)
+vim.opt.wildignore:append({ "*/node_modules/*", "*/.git/*", "*/vendor/*", "*/__pycache__/*", "build/*", "*/dist/*" })
 
 -- Restore cursor position (:h restore-cursor)
 nvim_on("BufReadPost", nil, function(ev)
@@ -91,12 +77,7 @@ end)
 
 -- Keys
 
-vim.keymap.set("n", "<up>", "<Nop>", { silent = true })
-vim.keymap.set("n", "<down>", "<Nop>", { silent = true })
-vim.keymap.set("n", "<left>", "<Nop>", { silent = true })
-vim.keymap.set("n", "<right>", "<Nop>", { silent = true })
-vim.keymap.set("n", "ZZ", "<Nop>", { silent = true })
-vim.keymap.set("n", "ZQ", "<Nop>", { silent = true })
+vim.keymap.set("n", { "<Up>", "<Down>", "<Left>", "<Right>", "ZZ", "ZQ" }, "<Nop>")
 vim.keymap.set("n", "<Esc>", function()
   vim.cmd("nohlsearch")
 end)
@@ -343,9 +324,6 @@ vim.pack.add({
 vim.cmd.packadd("matchit")
 vim.cmd.packadd("nvim.difftool")
 
-vim.g.loaded_netrw = 1
-vim.g.loaded_netrwPlugin = 1
-
 require("tokyonight").setup {
   transparent  = true,
   dim_inactive = true,
@@ -419,8 +397,8 @@ nvim_on("FileType", nil, function(ev)
   local ft = vim.bo[ev.buf].filetype
   if ft == "csv" or ft == "tsv" then return end -- let rainbow_csv handle it
   if not pcall(vim.treesitter.start, ev.buf) then return end
-  vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
-  vim.wo[0][0].foldexpr     = "v:lua.vim.treesitter.foldexpr()"
+  vim.bo[ev.buf].indentexpr = function() return nts.indentexpr() end
+  vim.wo[0][0].foldexpr     = function() return vim.treesitter.foldexpr() end
 end)
 
 -- rainbow_csv
@@ -433,8 +411,7 @@ nvim_on("FileType", { pattern = { "csv", "tsv", "csv_*", "rfc_*" } }, function(e
 end)
 
 nvim_on("FileType", { pattern = "mail" }, function()
-  vim.opt_local.wrap      = true
-  vim.opt_local.linebreak = true
+  vim.opt_local.wrap = true
 end)
 
 require("lualine").setup {
