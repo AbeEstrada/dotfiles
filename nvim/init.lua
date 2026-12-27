@@ -278,7 +278,6 @@ vim.pack.add({
   "https://github.com/folke/tokyonight.nvim",
   "https://github.com/folke/snacks.nvim",
   "https://github.com/nvim-mini/mini.nvim",
-  "https://github.com/nvim-lualine/lualine.nvim",
   { src = "https://github.com/nvim-treesitter/nvim-treesitter", version = "main" },
   "https://github.com/nvim-treesitter/nvim-treesitter-context",
   "https://github.com/neovim/nvim-lspconfig",
@@ -293,7 +292,6 @@ vim.cmd.packadd("nvim.difftool")
 require("tokyonight").setup({
   transparent  = true,
   dim_inactive = true,
-  lualine_bold = true,
   styles       = { floats = "transparent", sidebars = "transparent", comments = { italic = true } },
 })
 local colors = require("tokyonight.colors").setup()
@@ -345,31 +343,115 @@ vim.api.nvim_create_autocmd("FileType", {
 
 -- Statusline & tabline
 
-require("lualine").setup({
-  options = { icons_enabled = false, section_separators = "", component_separators = "" },
-  sections = {
-    lualine_b = {},
-    lualine_c = {
-      { "filename",    path = 1,                            file_status = false,                       color = { fg = colors.fg, bg = colors.bg_highlight } },
-      { "branch",      icons_enabled = true,                icon = { "", color = { fg = colors.fg } }, color = { fg = colors.blue, bg = colors.bg_highlight } },
-      { "diff",        color = { bg = colors.bg_highlight } },
-      { "diagnostics", color = { bg = colors.bg_highlight } },
-    },
-    lualine_x = {
-      {
-        function()
-          local width = vim.bo.shiftwidth > 0 and vim.bo.shiftwidth or vim.bo.tabstop
-          return (vim.bo.expandtab and "spaces:" or "tabs:") .. width
-        end,
-        color = { fg = colors.white },
-      },
-      "encoding", "fileformat", "filetype",
-    },
-    lualine_z = { "location", { "%L", color = { fg = colors.fg, bg = colors.bg_highlight } } },
+for name, hl in pairs({
+  StatuslineFile            = { fg = colors.fg, bg = colors.bg_highlight },
+  StatuslineBranch          = { fg = colors.blue, bg = colors.bg_highlight },
+  StatuslineDiffAdd         = { fg = colors.git.add, bg = colors.bg_highlight },
+  StatuslineDiffChange      = { fg = colors.git.change, bg = colors.bg_highlight },
+  StatuslineDiffDelete      = { fg = colors.git.delete, bg = colors.bg_highlight },
+  StatuslineDiagError       = { fg = colors.error, bg = colors.bg_highlight },
+  StatuslineDiagWarn        = { fg = colors.warning, bg = colors.bg_highlight },
+  StatuslineDiagInfo        = { fg = colors.info, bg = colors.bg_highlight },
+  StatuslineDiagHint        = { fg = colors.hint, bg = colors.bg_highlight },
+  StatuslineProgressNormal  = { fg = colors.blue, bg = colors.fg_gutter },
+  StatuslineProgressInsert  = { fg = colors.green, bg = colors.fg_gutter },
+  StatuslineProgressVisual  = { fg = colors.magenta, bg = colors.fg_gutter },
+  StatuslineProgressReplace = { fg = colors.red, bg = colors.fg_gutter },
+  StatuslineProgressCommand = { fg = colors.yellow, bg = colors.fg_gutter },
+  StatuslineProgressOther   = { fg = colors.teal, bg = colors.fg_gutter },
+}) do
+  vim.api.nvim_set_hl(0, name, hl)
+end
+
+local progress_hls = {
+  MiniStatuslineModeNormal  = "StatuslineProgressNormal",
+  MiniStatuslineModeInsert  = "StatuslineProgressInsert",
+  MiniStatuslineModeVisual  = "StatuslineProgressVisual",
+  MiniStatuslineModeReplace = "StatuslineProgressReplace",
+  MiniStatuslineModeCommand = "StatuslineProgressCommand",
+  MiniStatuslineModeOther   = "StatuslineProgressOther",
+}
+
+local function statusline_diff()
+  if MiniStatusline.is_truncated(75) then return "" end
+  local summary = vim.b.minidiff_summary
+  if not summary then return "" end
+  local parts = {}
+  if (summary.add or 0) > 0 then table.insert(parts, "%#StatuslineDiffAdd#+" .. summary.add) end
+  if (summary.change or 0) > 0 then table.insert(parts, "%#StatuslineDiffChange#~" .. summary.change) end
+  if (summary.delete or 0) > 0 then table.insert(parts, "%#StatuslineDiffDelete#-" .. summary.delete) end
+  return table.concat(parts, " ")
+end
+
+local function statusline_diagnostics()
+  if MiniStatusline.is_truncated(75) or not vim.diagnostic.is_enabled({ bufnr = 0 }) then return "" end
+  local counts = vim.diagnostic.count(0)
+  local parts = {}
+  for _, item in ipairs({
+    { vim.diagnostic.severity.ERROR, "StatuslineDiagError", "E:" },
+    { vim.diagnostic.severity.WARN,  "StatuslineDiagWarn",  "W:" },
+    { vim.diagnostic.severity.INFO,  "StatuslineDiagInfo",  "I:" },
+    { vim.diagnostic.severity.HINT,  "StatuslineDiagHint",  "H:" },
+  }) do
+    local n = counts[item[1]]
+    if n and n > 0 then table.insert(parts, "%#" .. item[2] .. "#" .. item[3] .. n) end
+  end
+  return table.concat(parts, " ")
+end
+
+local function statusline_fileinfo()
+  if MiniStatusline.is_truncated(80) then return "" end
+  local width = vim.bo.shiftwidth > 0 and vim.bo.shiftwidth or vim.bo.tabstop
+  local items = {
+    (vim.bo.expandtab and "spaces:" or "tabs:") .. width,
+    vim.bo.fileencoding ~= "" and vim.bo.fileencoding or vim.o.encoding,
+    vim.bo.fileformat,
+    vim.bo.filetype,
+  }
+  return table.concat(vim.tbl_filter(function(s) return s ~= "" end, items), "  ")
+end
+
+require("mini.statusline").setup({
+  use_icons = false,
+  content = {
+    active = function()
+      local mode, mode_hl = MiniStatusline.section_mode({ trunc_width = 75 })
+      local filename = vim.bo.buftype == "terminal" and "%t" or "%f"
+      local branch = not MiniStatusline.is_truncated(40) and vim.b.minigit_summary_string or ""
+      local diff = statusline_diff()
+      local diagnostics = statusline_diagnostics()
+      local fileinfo = statusline_fileinfo()
+      local progress_hl = progress_hls[mode_hl] or "StatuslineProgressOther"
+
+      local groups = {
+        { hl = mode_hl, strings = { mode:upper() } },
+        "%<",
+        { hl = "StatuslineFile", strings = { filename } },
+      }
+      if branch ~= "" then table.insert(groups, { hl = "StatuslineBranch", strings = { branch:gsub("%%", "%%%%") } }) end
+      if diff ~= "" then table.insert(groups, { hl = "StatuslineFile", strings = { diff } }) end
+      if diagnostics ~= "" then table.insert(groups, { hl = "StatuslineFile", strings = { diagnostics } }) end
+      vim.list_extend(groups, {
+        { hl = "MiniStatuslineFilename", strings = { "" } },
+        "%=",
+        { hl = "MiniStatuslineFilename", strings = { fileinfo } },
+        { hl = progress_hl, strings = { "%P" } },
+        { hl = mode_hl, strings = { "%3l:%-2v" } },
+        { hl = "StatuslineFile", strings = { "%L" } },
+      })
+      return MiniStatusline.combine_groups(groups)
+    end,
+    inactive = function()
+      return MiniStatusline.combine_groups({
+        { hl = "MiniStatuslineInactive", strings = { "%f" } },
+        "%=",
+        { hl = "MiniStatuslineInactive", strings = { "%3l:%-2v" } },
+      })
+    end,
   },
 })
 
-vim.api.nvim_set_hl(0, "MiniTablineCurrent", { bold = true })
+vim.api.nvim_set_hl(0, "MiniTablineCurrent", { fg = colors.magenta })
 require("mini.tabline").setup({
   show_icons = false,
   format = function(buf, label)
@@ -476,6 +558,7 @@ require("mini.operators").setup()
 require("mini.splitjoin").setup()
 require("mini.trailspace").setup()
 require("mini.files").setup({ windows = { preview = true, width_preview = 50 } })
+require("mini.git").setup()
 require("mini.diff").setup({ view = { style = "sign", signs = { add = "▎", change = "▎", delete = "" } } })
 require("mini.completion").setup({ window = { info = { border = "rounded" }, signature = { border = "rounded" } } })
 
