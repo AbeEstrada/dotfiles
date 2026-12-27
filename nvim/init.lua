@@ -16,6 +16,7 @@ vim.o.winborder      = "rounded"
 vim.o.scrolloff      = 10
 vim.o.sidescrolloff  = 10
 vim.o.mousescroll    = "ver:3,hor:0"
+vim.o.cmdheight      = 0
 
 vim.o.tabstop        = 2
 vim.o.shiftwidth     = 2
@@ -259,8 +260,6 @@ vim.keymap.set("n", "<leader>zz", function() Snacks.zen() end, { desc = "Zen mod
 
 -- Plugins
 
-require("vim._core.ui2").enable({})
-
 vim.pack.add({
   "https://github.com/folke/tokyonight.nvim",
   "https://github.com/folke/snacks.nvim",
@@ -283,6 +282,9 @@ require("tokyonight").setup({
 })
 local colors = require("tokyonight.colors").setup()
 vim.cmd.colorscheme("tokyonight")
+
+require("vim._core.ui2").enable({ msg = { targets = "msg" } })
+vim.api.nvim_set_hl(0, "MsgArea", { fg = colors.fg, bg = colors.bg_dark })
 
 require("mini.basics").setup()
 
@@ -411,7 +413,7 @@ require("mini.statusline").setup({
       local progress_hl = progress_hls[mode_hl] or "StatuslineProgressOther"
 
       local groups = {
-        { hl = mode_hl, strings = { mode:upper() } },
+        { hl = mode_hl,          strings = { mode:upper() } },
         "%<",
         { hl = "StatuslineFile", strings = { filename } },
       }
@@ -422,9 +424,9 @@ require("mini.statusline").setup({
         { hl = "MiniStatuslineFilename", strings = { "" } },
         "%=",
         { hl = "MiniStatuslineFilename", strings = { fileinfo } },
-        { hl = progress_hl, strings = { "%P" } },
-        { hl = mode_hl, strings = { "%3l:%-2v" } },
-        { hl = "StatuslineFile", strings = { "%L" } },
+        { hl = progress_hl,              strings = { "%P" } },
+        { hl = mode_hl,                  strings = { "%3l:%-2v" } },
+        { hl = "StatuslineFile",         strings = { "%L" } },
       })
       return MiniStatusline.combine_groups(groups)
     end,
