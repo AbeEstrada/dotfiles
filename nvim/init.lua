@@ -45,19 +45,6 @@ vim.opt.wildoptions:append("fuzzy")
 vim.opt.shada:prepend("r/tmp/,r/private/,rterm:,rhealth:")
 vim.opt.wildignore:append({ "*/node_modules/*", "*/.git/*", "*/vendor/*", "*/__pycache__/*", "build/*", "*/dist/*" })
 
--- Restore cursor position
-vim.api.nvim_create_autocmd("BufReadPost", {
-  group = augroup,
-  callback = function(ev)
-    local ft = vim.bo[ev.buf].filetype
-    if ft:match("commit") or ft:match("rebase") or vim.wo.diff then return end
-    local mark = vim.api.nvim_buf_get_mark(ev.buf, '"')
-    if mark[1] > 1 and mark[1] <= vim.api.nvim_buf_line_count(ev.buf) then
-      pcall(vim.api.nvim_win_set_cursor, 0, mark)
-    end
-  end,
-})
-
 vim.api.nvim_create_autocmd("FileType", {
   group = augroup,
   pattern = "mail",
@@ -547,6 +534,7 @@ end, { desc = "Toggle autoformat on save" })
 
 -- mini.nvim
 
+require("mini.misc").setup_restore_cursor()
 require("mini.move").setup()
 require("mini.jump").setup()
 require("mini.pick").setup()
