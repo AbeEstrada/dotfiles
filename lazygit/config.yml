@@ -1,12 +1,12 @@
 confirmOnQuit: true
 notARepository: "quit"
-# keybinding:
-    # universal:
-        # quit: <C-c>
-        # return: q # <esc>
 
 git:
   overrideGpg: true
+  diffRenderers:
+    - type: extDiff
+      name: image-diff
+      command: ~/.config/lazygit/image-diff.py --width={{width}} --context={{diffContext}}
 
 gui:
     nerdFontsVersion: "3"
